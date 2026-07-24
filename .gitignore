@@ -1,0 +1,27 @@
+# Segredos — NUNCA versionar
+.env
+
+# Dados brutos: pesados demais para o Git e geralmente com licença própria.
+# Versione o SCRIPT que baixa os dados, não os dados.
+data/raw/*
+!data/raw/.gitkeep
+
+# Notebooks: o checkpoint é lixo do Jupyter
+.ipynb_checkpoints/
+notebooks/.ipynb_checkpoints/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Sistema
+.DS_Store
+*.swp
+
+# Obsidian
+.obsidian/
+
+# Rascunhos
+TEMP.md

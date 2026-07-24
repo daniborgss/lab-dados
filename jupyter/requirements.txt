@@ -1,0 +1,23 @@
+# Pacotes extras instalados no start do Jupyter.
+# pandas, numpy, matplotlib, seaborn e scikit-learn JÁ vêm na imagem scipy-notebook.
+
+# --- Banco de dados ---
+psycopg2-binary==2.9.9      # driver Postgres
+SQLAlchemy==2.0.35          # usado pelo pandas em read_sql / to_sql
+
+# --- S3 / MinIO ---
+s3fs==2024.10.0             # permite pd.read_parquet("s3://raw/arquivo.parquet")
+boto3==1.35.36              # SDK da AWS — mesma API do MinIO
+
+# --- Arquivos ---
+pyarrow==17.0.0             # Parquet, o formato padrão de engenharia de dados
+openpyxl==3.1.5             # leitura de .xlsx
+
+# --- Web scraping (semana de 17/8) ---
+requests==2.32.3
+beautifulsoup4==4.12.3
+lxml==5.3.0                 # parser rápido para o BeautifulSoup
+
+# --- Qualidade de vida ---
+python-dotenv==1.0.1
+tqdm==4.66.5                # barra de progresso em loop longo

@@ -1,0 +1,219 @@
+# =============================================================================
+#  lab-dados — ambiente local de aprendizado de dados
+# =============================================================================
+#  Serviços:
+#    postgres  :5432  → banco analítico (dados do Olist + camadas do pipeline)
+#    minio     :9000  → armazenamento estilo S3 (a "camada raw" / data lake)
+#    minio     :9001  → console web do MinIO
+#    metabase  :3000  → BI / dashboards, lê direto do Postgres
+#    jupyter   :8888  → notebooks Python (pandas, scraping, análise)
+#
+#  Ver os logs:     docker compose logs -f
+#  Parar:           docker compose stop        (mantém os dados)
+#  Derrubar:        docker compose down        (mantém os volumes)
+#  Zerar TUDO:      docker compose down -v     (APAGA os volumes/dados!)
+# =============================================================================
+#  PROFILES — o que sobe e quando
+# =============================================================================
+#  Esta máquina tem 16 GB de RAM e costuma operar perto do limite. Metabase
+#  roda em JVM e sozinho consome 1–1,5 GB. Por isso só o essencial sobe por
+#  padrão; o resto é opt-in.
+#
+#    docker compose up -d                    → postgres + jupyter    (~500 MB)
+#    docker compose --profile bi up -d       → + metabase            (~1,5 GB)
+#    docker compose --profile lake up -d     → + minio               (~200 MB)
+#    docker compose --profile bi --profile lake up -d   → tudo
+#
+#  Para derrubar só o extra e liberar RAM:
+#    docker compose --profile bi down        (postgres/jupyter seguem de pé)
+#
+#  Nas semanas de SQL você não precisa de nenhum dos dois: Postgres e psql
+#  bastam. Suba o Metabase quando for realmente construir dashboard.
+#
+#  ATENÇÃO: comandos com --profile precisam repetir a flag. Se rodar
+#  'docker compose down' sem ela, os serviços de profile NÃO são removidos.
+# =============================================================================
+
+# -----------------------------------------------------------------------------
+# SEGURANÇA DAS PORTAS
+# -----------------------------------------------------------------------------
+# Por padrão as portas sobem em 127.0.0.1 — ou seja, só acessíveis de dentro do
+# próprio servidor. Isso é intencional: um Postgres exposto na internet com
+# senha fraca é comprometido em horas, não em dias.
+#
+# Para acessar do seu desktop, use um túnel SSH (jeito certo):
+#     ssh -L 5432:localhost:5432 -L 3000:localhost:3000 \
+#         -L 8888:localhost:8888 -L 9001:localhost:9001 usuario@servidor
+#
+# Se o servidor está numa LAN doméstica confiável e você quer acesso direto,
+# defina BIND_ADDR=0.0.0.0 no arquivo .env. Nunca faça isso com o servidor
+# exposto à internet.
+# -----------------------------------------------------------------------------
+
+name: lab-dados
+
+services:
+
+  # ---------------------------------------------------------------------------
+  # POSTGRES — o coração do ambiente
+  # ---------------------------------------------------------------------------
+  postgres:
+    image: postgres:16-alpine
+    container_name: lab-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+      # UTF8 para acentos. locale=C porque a imagem alpine não traz pt_BR;
+      # a ordenação alfabética com acento fica imperfeita, o que é irrelevante
+      # para análise. Se te incomodar, troque a imagem para postgres:16 (Debian).
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C"
+    ports:
+      - "${BIND_ADDR:-127.0.0.1}:5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      # Scripts .sql/.sh aqui rodam UMA VEZ, na primeira criação do banco.
+      # Se editar e quiser reaplicar: docker compose down -v (apaga os dados)
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+      # Seus CSVs ficam visíveis dentro do container em /data — permite usar
+      # o COPY do Postgres, que é MUITO mais rápido que carregar via pandas.
+      - ./data:/data:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks: [dados]
+
+  # ---------------------------------------------------------------------------
+  # MINIO — S3 na sua máquina
+  # ---------------------------------------------------------------------------
+  # Fala o mesmo protocolo do Amazon S3. Tudo que você aprender aqui
+  # (boto3, s3fs, caminhos s3://) funciona igual na AWS de verdade.
+  # ---------------------------------------------------------------------------
+  minio:
+    image: minio/minio:latest
+    container_name: lab-minio
+    profiles: [lake]          # só sobe com: --profile lake
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+    ports:
+      - "${BIND_ADDR:-127.0.0.1}:9000:9000"   # API S3
+      - "${BIND_ADDR:-127.0.0.1}:9001:9001"   # console web
+    volumes:
+      - minio_data:/data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    networks: [dados]
+
+  # ---------------------------------------------------------------------------
+  # MINIO-INIT — cria os buckets e encerra
+  # ---------------------------------------------------------------------------
+  # Container efêmero: roda uma vez, cria a estrutura de camadas do data lake
+  # e morre. É assim que se faz bootstrap de infra em compose.
+  # ---------------------------------------------------------------------------
+  minio-init:
+    image: minio/mc:latest
+    container_name: lab-minio-init
+    profiles: [lake]          # acompanha o minio
+    depends_on:
+      minio:
+        condition: service_healthy
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+    entrypoint: >
+      /bin/sh -c "
+      mc alias set lab http://minio:9000 $$MINIO_ROOT_USER $$MINIO_ROOT_PASSWORD &&
+      mc mb --ignore-existing lab/raw &&
+      mc mb --ignore-existing lab/staging &&
+      mc mb --ignore-existing lab/curated &&
+      echo '>> buckets prontos: raw, staging, curated'
+      "
+    networks: [dados]
+
+  # ---------------------------------------------------------------------------
+  # METABASE — BI sem escrever frontend
+  # ---------------------------------------------------------------------------
+  # Guarda a própria configuração no banco 'metabase' (criado pelo script de
+  # init). Usar Postgres em vez do H2 padrão evita perder os dashboards e
+  # é o que se faz em produção.
+  # ---------------------------------------------------------------------------
+  metabase:
+    image: metabase/metabase:latest
+    container_name: lab-metabase
+    profiles: [bi]            # só sobe com: --profile bi
+    restart: unless-stopped
+    # Teto de memória: sem isso a JVM se serve à vontade e engasga o desktop.
+    mem_limit: 1400m
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      MB_DB_TYPE: postgres
+      MB_DB_DBNAME: metabase
+      MB_DB_PORT: 5432
+      MB_DB_USER: ${POSTGRES_USER}
+      MB_DB_PASS: ${POSTGRES_PASSWORD}
+      MB_DB_HOST: postgres
+      JAVA_TIMEZONE: America/Sao_Paulo
+      # Reforça o teto para a JVM, além do mem_limit do container.
+      JAVA_OPTS: "-Xmx1g"
+    ports:
+      - "${BIND_ADDR:-127.0.0.1}:3000:3000"
+    networks: [dados]
+
+  # ---------------------------------------------------------------------------
+  # JUPYTER — notebooks
+  # ---------------------------------------------------------------------------
+  # scipy-notebook já traz pandas, numpy, matplotlib, seaborn, scikit-learn.
+  # Imagem ~1.5 GB.
+  #
+  # Para ganhar PySpark local (útil depois, quando for mexer com Spark/
+  # Databricks), troque a imagem por:
+  #     quay.io/jupyter/pyspark-notebook:latest
+  # Custa ~4 GB de download — só faça quando o projeto realmente pedir.
+  # ---------------------------------------------------------------------------
+  jupyter:
+    image: quay.io/jupyter/scipy-notebook:latest
+    container_name: lab-jupyter
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      JUPYTER_TOKEN: ${JUPYTER_TOKEN}
+      # Variáveis de conexão disponíveis dentro dos notebooks via os.environ.
+      # Nunca escreva senha dentro do .ipynb — ele vai para o Git.
+      DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      AWS_ACCESS_KEY_ID: ${MINIO_ROOT_USER}
+      AWS_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD}
+      AWS_ENDPOINT_URL: http://minio:9000
+    ports:
+      - "${BIND_ADDR:-127.0.0.1}:8888:8888"
+    volumes:
+      - ./notebooks:/home/jovyan/work
+      - ./data:/home/jovyan/data
+      # Tudo em before-notebook.d/ roda antes do Jupyter subir. É assim que se
+      # instala pacote extra sem construir imagem própria. Quando o projeto
+      # amadurecer, troque isso por um Dockerfile.
+      - ./jupyter/before-notebook.d:/usr/local/bin/before-notebook.d:ro
+      - ./jupyter/requirements.txt:/opt/requirements.txt:ro
+    networks: [dados]
+
+networks:
+  dados:
+    driver: bridge
+
+volumes:
+  postgres_data:
+  minio_data:
