@@ -247,7 +247,7 @@ Conceitos que você encostou construindo isto. Se souber explicar cada um em dua
 | **Arquitetura em camadas** | raw → staging → marts (= bronze/silver/gold) |
 | **Schema-on-read** | Tudo TEXT na raw, tipagem adiada para o staging |
 | **Idempotência** | O script de carga roda N vezes com o mesmo resultado |
-| **Grão (grain)** | `order_items` é por item, não por pedido — a origem de metade dos erros de análise |
+| **Grain (grain)** | `order_items` é por item, não por pedido — a origem de metade dos erros de análise |
 | **Integridade referencial** | Checar órfão com `LEFT JOIN ... WHERE x IS NULL` |
 | **Carga em massa** | `COPY` server-side vs. inserção linha a linha |
 | **Planejador de queries** | Índice + `ANALYZE`, e por que indexar depois de carregar |
@@ -313,5 +313,3 @@ Gerar os CSVs sintéticos foi 20 linhas de Python. Rodar o teste, 2 minutos. É 
 | `docs/MANUAL.md` | Este documento — as decisões e como reconstruir |
 | `docker-compose.yml` | Os serviços, comentados |
 | `sql/01_carga_raw.sql` | Carga, com as armadilhas do dataset em comentário |
-| `~/plano-ate-setembro-2026.md` | O plano de estudo que este ambiente atende |
-| `~/guia-vagas-dados-junior.md` | Requisitos de mercado e escolha do dataset |

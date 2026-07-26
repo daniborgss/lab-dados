@@ -61,7 +61,7 @@ SELECT 'itens sem produto',
 -- como você escreve TODA query daqui pra frente.
 -- -----------------------------------------------------------------------------
 \echo ''
-\echo '=== GRAO DAS TABELAS ==='
+\echo '=== GRAIN DAS TABELAS ==='
 
 SELECT 'pedidos distintos em orders'          AS metrica, count(DISTINCT order_id)::text AS valor FROM raw.orders
 UNION ALL
@@ -74,6 +74,6 @@ UNION ALL
 SELECT 'pessoas (customer_unique_id)',         count(DISTINCT customer_unique_id)::text  FROM raw.customers;
 
 \echo ''
-\echo '>> Se linhas em order_items > pedidos distintos, o grao e ITEM, nao pedido.'
+\echo '>> Se linhas em order_items > pedidos distintos, o grain e ITEM, nao pedido.'
 \echo '>> Se customer_id > customer_unique_id, ha clientes que compraram mais de uma vez.'
 \echo ''

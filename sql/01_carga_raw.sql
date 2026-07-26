@@ -69,7 +69,7 @@ COPY raw.geolocation FROM '/data/raw/olist_geolocation_dataset.csv'
 -- -----------------------------------------------------------------------------
 -- 3. order_items — ~112.650 linhas
 -- -----------------------------------------------------------------------------
--- O GRÃO É ITEM, NÃO PEDIDO. Um pedido com 3 produtos gera 3 linhas.
+-- O GRAIN É ITEM, NÃO PEDIDO. Um pedido com 3 produtos gera 3 linhas.
 -- Este é o erro mais comum do dataset: dar JOIN de orders com order_items e
 -- depois contar pedidos com COUNT(*) — o número sai inflado.
 -- Chave real: (order_id, order_item_id).

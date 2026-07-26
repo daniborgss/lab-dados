@@ -203,6 +203,13 @@ services:
     volumes:
       - ./notebooks:/home/jovyan/work
       - ./data:/home/jovyan/data
+      # Scripts de extração. Montados como código, não como notebook:
+      # pipeline de verdade é módulo .py versionado, não célula de caderno.
+      - ./python:/home/jovyan/python
+      # As queries de análise, só leitura — o Python as executa, nunca as edita.
+      - ./sql:/home/jovyan/sql:ro
+      # Saída do relatório (markdown + PNGs). Precisa ser gravável.
+      - ./relatorio:/home/jovyan/relatorio
       # Tudo em before-notebook.d/ roda antes do Jupyter subir. É assim que se
       # instala pacote extra sem construir imagem própria. Quando o projeto
       # amadurecer, troque isso por um Dockerfile.

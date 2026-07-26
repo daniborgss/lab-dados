@@ -25,3 +25,10 @@ venv/
 
 # Rascunhos
 TEMP.md
+
+# Cache HTTP das extracoes (regeneravel)
+data/cache_http/
+
+# Saida gerada do relatorio (regeneravel via make report)
+# Descomente se preferir nao versionar:
+# relatorio/*.png

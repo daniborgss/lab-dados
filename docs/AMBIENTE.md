@@ -2,7 +2,7 @@
 
 Ambiente local de aprendizado de dados: Postgres, MinIO (S3), Metabase e Jupyter, tudo em Docker.
 
-Feito para o plano descrito em [`../plano-ate-setembro-2026.md`](../plano-ate-setembro-2026.md).
+Feito para o plano descrito em `~/plano-ate-setembro-2026.md`.
 
 ```
 ┌─────────┐    ┌──────────┐    ┌──────────┐
@@ -104,7 +104,7 @@ O script confere se os arquivos estão no lugar, se o Postgres está de pé, car
 | Arquivo | Papel |
 |---|---|
 | `sql/01_carga_raw.sql` | DDL + `COPY` das 9 tabelas. Idempotente: pode rodar de novo. |
-| `sql/02_conferencia_raw.sql` | Confere contagens, órfãos e o grão de cada tabela. |
+| `sql/02_conferencia_raw.sql` | Confere contagens, órfãos e o grain de cada tabela. |
 | `scripts/carregar_olist.sh` | Orquestra os dois, com validação e mensagens de erro úteis. |
 
 **Por que `COPY` e não pandas:** o `COPY` roda dentro do servidor e lê o arquivo direto do disco (`./data` está montado em `/data` no container). É ordens de magnitude mais rápido que ler para a memória do Python e inserir linha a linha.
@@ -115,7 +115,7 @@ O script confere se os arquivos estão no lugar, se o Postgres está de pé, car
 
 Estão documentadas em comentário no `01_carga_raw.sql`, mas as três que mais custam tempo:
 
-- **`order_items` tem grão de ITEM, não de pedido.** Um pedido com 3 produtos vira 3 linhas. `JOIN` com `orders` + `COUNT(*)` infla a contagem de pedidos.
+- **`order_items` tem grain de ITEM, não de pedido.** Um pedido com 3 produtos vira 3 linhas. `JOIN` com `orders` + `COUNT(*)` infla a contagem de pedidos.
 - **`order_payments` também não é 1:1.** Um pedido pago com 2 cartões gera 2 linhas. Some `payment_value` agrupando por `order_id` antes de qualquer coisa.
 - **`geolocation` não tem chave única.** O mesmo CEP aparece várias vezes. `JOIN` direto multiplica linhas e destrói toda soma de receita.
 - **`customer_id` ≠ `customer_unique_id`.** O primeiro muda a cada compra; a pessoa é o segundo. Confundir os dois faz você concluir que ninguém compra duas vezes.

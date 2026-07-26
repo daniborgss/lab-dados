@@ -1,23 +1,45 @@
 # Pacotes extras instalados no start do Jupyter.
 # pandas, numpy, matplotlib, seaborn e scikit-learn JÁ vêm na imagem scipy-notebook.
+#
+# -----------------------------------------------------------------------------
+# POR QUE >= E NÃO == (versão exata)
+# -----------------------------------------------------------------------------
+# A imagem base é :latest, ou seja, ela se move — hoje traz Python 3.13.
+# Fixar versão exata de biblioteca contra uma base que flutua é incoerente:
+# a versão que você fixou pode não ter wheel compilado para o Python novo, e
+# aí o pip tenta compilar do zero e falha por falta de compilador/pg_config.
+#
+# Foi exatamente o que aconteceu com psycopg2-binary==2.9.9 e pyarrow==17.0.0:
+# nenhum dos dois publicou wheel para cp313.
+#
+# Com >= o pip resolve a versão mais nova compatível com o Python da imagem.
+# Perde-se reprodutibilidade exata — aceitável em ambiente de estudo.
+#
+# Se um dia precisar de reprodutibilidade real, o caminho é fixar OS DOIS:
+# imagem com digest (quay.io/jupyter/scipy-notebook@sha256:...) e versões com ==.
+# Fixar só um dos lados é o pior dos mundos.
+# -----------------------------------------------------------------------------
 
 # --- Banco de dados ---
-psycopg2-binary==2.9.9      # driver Postgres
-SQLAlchemy==2.0.35          # usado pelo pandas em read_sql / to_sql
+psycopg2-binary>=2.9.10     # driver Postgres (2.9.10 foi a 1a com wheel cp313)
+SQLAlchemy>=2.0.36          # usado pelo pandas em read_sql / to_sql
 
 # --- S3 / MinIO ---
-s3fs==2024.10.0             # permite pd.read_parquet("s3://raw/arquivo.parquet")
-boto3==1.35.36              # SDK da AWS — mesma API do MinIO
+s3fs>=2024.10.0             # permite pd.read_parquet("s3://raw/arquivo.parquet")
+boto3>=1.35.0               # SDK da AWS — mesma API do MinIO
 
 # --- Arquivos ---
-pyarrow==17.0.0             # Parquet, o formato padrão de engenharia de dados
-openpyxl==3.1.5             # leitura de .xlsx
+pyarrow>=18.0.0             # Parquet (18.0 foi a 1a com wheel cp313)
+openpyxl>=3.1.5             # leitura de .xlsx
 
 # --- Web scraping (semana de 17/8) ---
-requests==2.32.3
-beautifulsoup4==4.12.3
-lxml==5.3.0                 # parser rápido para o BeautifulSoup
+requests>=2.32.3
+beautifulsoup4>=4.12.3
+lxml>=5.3.0                 # parser rápido para o BeautifulSoup
 
 # --- Qualidade de vida ---
-python-dotenv==1.0.1
-tqdm==4.66.5                # barra de progresso em loop longo
+python-dotenv>=1.0.1
+tqdm>=4.66.5                # barra de progresso em loop longo
+
+# --- Relatorio ---
+tabulate>=0.9.0          # DataFrame.to_markdown()
