@@ -1,0 +1,8 @@
+{
+  // Ao abrir o projeto, o VS Code sugere instalar estas extensões.
+  // Serve de documentação executável do ambiente: o repo declara de que
+  // ferramenta ele depende, em vez de deixar no README para alguém ler.
+  "recommendations": [
+    "ms-ossdata.vscode-pgsql"
+  ]
+}

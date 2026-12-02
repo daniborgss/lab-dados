@@ -1,0 +1,98 @@
+# =============================================================================
+#  CI — valida o que dá para validar sem os dados
+# =============================================================================
+#  Os CSVs do Olist não são versionados (licença + tamanho), então o CI não
+#  roda o pipeline completo. Mas roda tudo que não depende deles:
+#
+#    - sintaxe do docker-compose.yml e interpolação das variáveis
+#    - sintaxe dos scripts bash
+#    - sintaxe e importação dos módulos Python
+#    - sintaxe do SQL, contra um Postgres de verdade
+#
+#  POR QUE ISTO IMPORTA NUM PORTFÓLIO
+#  O badge verde não é o ponto. O ponto é sinalizar que você sabe que código
+#  precisa ser verificado por máquina, não por lembrança. Poucos repositórios
+#  júnior têm CI — é diferenciação barata.
+# =============================================================================
+
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  validar:
+    runs-on: ubuntu-latest
+
+    # Postgres de verdade para conferir a sintaxe do SQL. Validar SQL sem banco
+    # é só olhar; com banco, o parser decide.
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: lab
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: lab
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports: ['5432:5432']
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: docker compose — sintaxe e interpolação
+        run: docker compose --env-file .env.example config --quiet
+
+      - name: bash — sintaxe dos scripts
+        run: |
+          for s in scripts/*.sh jupyter/before-notebook.d/*.sh; do
+            bash -n "$s" && echo "ok  $s"
+          done
+
+      - name: segredo não versionado
+        run: |
+          if git ls-files --error-unmatch .env 2>/dev/null; then
+            echo "::error::.env está versionado"; exit 1
+          fi
+          echo "ok  .env fora do controle de versão"
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: python — dependências
+        run: pip install --quiet -r jupyter/requirements.txt matplotlib pandas
+
+      - name: python — compila e importa
+        run: |
+          python -m compileall -q python/
+          cd python && python -c "
+          import lib.http, lib.db, lib.viz
+          import extrair_ibge, extrair_feriados, extrair_populacao
+          print('todos os módulos importam')
+          "
+
+      - name: sql — schemas e sintaxe
+        env:
+          PGPASSWORD: ci
+        run: |
+          psql -h localhost -U lab -d lab -q -v ON_ERROR_STOP=1 \
+               -f postgres/init/01-databases.sql
+          # Sem dados carregados, todo script depois do 01 falha em tempo de
+          # EXECUÇÃO (tabela vazia/inexistente) — mas erro de SINTAXE aparece
+          # no parse, antes disso. Este passo separa os dois casos.
+          for f in sql/01_carga_raw.sql sql/02_staging.sql sql/03_marts.sql \
+                   sql/04_testes_qualidade.sql sql/05_enriquecimento.sql \
+                   sql/analises/*.sql; do
+            saida=$(psql -h localhost -U lab -d lab -q -v ON_ERROR_STOP=1 -f "$f" 2>&1 || true)
+            if echo "$saida" | grep -qi "syntax error"; then
+              echo "::error file=$f::erro de sintaxe"; echo "$saida" | head -5; exit 1
+            fi
+            echo "ok  $f"
+          done

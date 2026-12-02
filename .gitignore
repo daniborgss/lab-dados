@@ -32,3 +32,9 @@ data/cache_http/
 # Saida gerada do relatorio (regeneravel via make report)
 # Descomente se preferir nao versionar:
 # relatorio/*.png
+
+# Dump local do Postgres: pesado e com dados do banco; fica no backup de arquivos
+backup/
+
+# Permissoes locais do Claude: caminhos da maquina, nao versionar
+.claude/settings.local.json

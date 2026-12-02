@@ -1,0 +1,58 @@
+{
+  // Configuração de editor do projeto, versionada de propósito: quem clonar o
+  // repo (inclusive você, numa máquina nova) abre e já tem a conexão e o estilo
+  // de SQL prontos. É o padrão de mercado — config de projeto no Git,
+  // preferência pessoal em settings do usuário.
+
+  // ── Conexão com o Postgres do docker-compose ────────────────────────────
+  // Sem "password" de propósito. O VS Code pergunta na primeira conexão e
+  // guarda no keyring do sistema. Senha em arquivo versionado vaza no Git —
+  // é a convenção do projeto (ver CLAUDE.md), não um detalhe.
+  // O compose publica só em 127.0.0.1:5432, então o banco não está exposto na rede.
+  "pgsql.connections": [
+    {
+      "profileName": "lab-dados (local)",
+      "server": "localhost",
+      "port": "5432",
+      "database": "lab",
+      "user": "lab",
+      "authenticationType": "SqlLogin"
+    }
+  ],
+
+  // IntelliSense ciente do schema: completa raw.order_items e os nomes de
+  // coluna lidos da conexão, não só palavra-chave genérica.
+  "pgsql.intelliSense.enableIntelliSense": true,
+
+  // Histórico de queries — recupera aquele SELECT que funcionou e você fechou.
+  "pgsql.enableQueryHistoryFeature": true,
+  "pgsql.enableQueryHistoryCapture": true,
+
+  // Equivalente ao \timing do psql: tempo de execução junto do resultado.
+  // Útil desde já para notar quando um JOIN começa a custar caro.
+  "pgsql.showBatchTime": true,
+
+  // Copiar/exportar resultado já vem com cabeçalho — evita colar 500 números
+  // sem saber de que coluna são.
+  "pgsql.copyIncludeHeaders": true,
+  "pgsql.saveAsCsv.includeHeaders": true,
+
+  // ── Estilo dos arquivos .sql ────────────────────────────────────────────
+  // 4 espaços, nunca tab: o SQL do repo é material de estudo e precisa ficar
+  // igual em qualquer editor, terminal ou visualizador do GitHub.
+  "[sql]": {
+    "editor.tabSize": 4,
+    "editor.insertSpaces": true,
+    "editor.rulers": [100],
+    "editor.wordBasedSuggestions": "off"
+  },
+
+  "files.associations": {
+    "*.sql": "sql"
+  },
+
+  // Higiene de diff: sem espaço no fim da linha e com newline final, o
+  // git diff mostra só a mudança real.
+  "files.trimTrailingWhitespace": true,
+  "files.insertFinalNewline": true
+}
